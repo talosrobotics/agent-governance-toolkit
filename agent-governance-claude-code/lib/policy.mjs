@@ -642,8 +642,13 @@ function summarizeBackendReasons(backendResults) {
 export function compilePolicy(raw) {
   const mode = raw?.mode === "advisory" ? "advisory" : "enforce";
   const allowedTools = toStringArray(raw?.toolPolicies?.allowedTools).filter((tool) => tool !== "*");
+  // guardContext replaces the built-in guard preamble when present (an empty
+  // array suppresses it); when absent the built-in preamble is kept unchanged.
+  const guardContext = Array.isArray(raw?.guardContext)
+    ? toStringArray(raw.guardContext)
+    : PRODUCTION_GUARD_CONTEXT;
   return {
-    additionalContext: [...PRODUCTION_GUARD_CONTEXT, ...toStringArray(raw?.additionalContext)],
+    additionalContext: [...guardContext, ...toStringArray(raw?.additionalContext)],
     blockedToolCalls: (raw?.blockedToolCalls ?? []).map(compileBlockedToolRule),
     denyOnPolicyError: raw?.denyOnPolicyError !== false,
     directResourcePolicies: {

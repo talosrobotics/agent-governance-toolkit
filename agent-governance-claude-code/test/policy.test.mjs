@@ -159,6 +159,45 @@ test("checkArbitraryText surfaces poisoning and MCP scan findings", async () => 
   await rm(root, { recursive: true, force: true });
 });
 
+test("guardContext policy key replaces the built-in guard preamble", async () => {
+  const root = await mkdtemp(join(tmpdir(), "agt-claude-guard-"));
+  const auditPath = join(root, "audit.json");
+
+  const customPolicyPath = join(root, "policy-custom-guard.json");
+  await writeFile(
+    customPolicyPath,
+    JSON.stringify({
+      schemaVersion: 1,
+      guardContext: ["Custom guard line."],
+      additionalContext: ["Extra line."],
+    }),
+    "utf8",
+  );
+  const customState = await loadPolicy({ auditPath, policyPath: customPolicyPath });
+  assert.deepEqual(customState.policy.additionalContext, [
+    "Custom guard line.",
+    "Extra line.",
+  ]);
+
+  const emptyPolicyPath = join(root, "policy-empty-guard.json");
+  await writeFile(
+    emptyPolicyPath,
+    JSON.stringify({ schemaVersion: 1, guardContext: [] }),
+    "utf8",
+  );
+  const emptyState = await loadPolicy({ auditPath, policyPath: emptyPolicyPath });
+  assert.deepEqual(emptyState.policy.additionalContext, []);
+
+  const defaultState = await loadPolicy({
+    auditPath,
+    policyPath: join(root, "no-user-policy.json"),
+  });
+  assert.ok(defaultState.policy.additionalContext.length >= 10);
+  assert.match(defaultState.policy.additionalContext[0], /governance assistant/i);
+
+  await rm(root, { recursive: true, force: true });
+});
+
 test("corrupt audit logs are reported invalid and fail closed on new decisions", async () => {
   const root = await mkdtemp(join(tmpdir(), "agt-claude-audit-corrupt-"));
   const auditPath = join(root, "audit.json");
